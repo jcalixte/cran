@@ -35,3 +35,7 @@ publish version notes="":
 # The half after the zip, for a release whose notarization outlived the wait.
 ship version notes="":
     CRAN_TAP="{{tap}}" ./scripts/publish.sh --ship-only {{version}} {{notes}}
+
+# Temporary: quit and remove CleanShot X, its permissions and leftovers. Asks before deleting.
+uninstall-cleanshot:
+    ./scripts/uninstall-cleanshot.sh
