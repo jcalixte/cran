@@ -7,7 +7,7 @@ _default:
 
 # Format, the pure rules, and the Compression on the fixture.
 test:
-    swift format lint --recursive Sources Tests Package.swift
+    swift format lint --strict --recursive Sources Tests Package.swift
     swift test
     swift build
     "$(swift build --show-bin-path)/Cran" compress Tests/Fixtures/ui.png "${TMPDIR:-/tmp}/cran-fixture.png"

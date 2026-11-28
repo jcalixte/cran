@@ -21,7 +21,7 @@ jobs:
         run: swift --version
 
       - name: Check the Swift is formatted
-        run: swift format lint --recursive Sources Tests Package.swift
+        run: swift format lint --strict --recursive Sources Tests Package.swift
 
       - name: Test the pure rules
         run: swift test
