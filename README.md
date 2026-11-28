@@ -22,7 +22,7 @@ Or from source: `./scripts/setup-signing.sh` once, then `./scripts/install.sh`.
 
 ## First launch
 
-- **Turn off macOS's own screenshot shortcuts**: System Settings → Keyboard → Keyboard Shortcuts →
+- Turn off macOS's own screenshot shortcuts: System Settings → Keyboard → Keyboard Shortcuts →
   Screenshots, untick ⌘⇧3 and ⌘⇧4. Until you do, the menu-bar icon is red and says so.
 - **Screen Recording** is asked for at the first Capture. Grant it, then quit and reopen Cran.
 - **Start at Login** is turned on once; toggle it from the menu afterwards.

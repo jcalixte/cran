@@ -2,7 +2,7 @@
 
 Cran does not draw its own selection. ⌘⇧4 runs `/usr/sbin/screencapture -i -x` and ⌘⇧3 runs it
 without `-i`; Cran only takes over once the PNG exists, for **Compression** and the **Thumbnail**.
-The selection UI is therefore exactly macOS's own, and Space switches to a **Window Capture** at no
+The selection UI is therefore macOS's own, and Space switches to a **Window Capture** at no
 cost.
 
 ## Considered Options
