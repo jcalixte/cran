@@ -20,7 +20,8 @@ public enum SystemShortcuts {
             let chords = [fullscreen ? "⌘⇧3" : nil, area ? "⌘⇧4" : nil].compactMap { $0 }
             guard !chords.isEmpty else { return nil }
             let held = chords.joined(separator: " and ")
-            return "macOS still answers \(held) — turn it off in Keyboard Shortcuts."
+            let pronoun = chords.count == 1 ? "it" : "them"
+            return "macOS still answers \(held). Turn \(pronoun) off in Keyboard Shortcuts."
         }
     }
 
