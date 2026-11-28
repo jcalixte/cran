@@ -52,11 +52,17 @@ final class ThumbnailPanel: NSPanel {
         onDismiss?(self)
     }
 
-    /// Off screen for good. Called by the stack, never by the panel itself.
+    /// Off screen for good, fading where it stands while the stack closes the gap. Called by the
+    /// stack, never by the panel itself.
     func retire() {
         holdCountdown()
         onDismiss = nil
-        orderOut(nil)
+        ignoresMouseEvents = true
+        Motion.run(Motion.exit, Motion.easeOut) {
+            animator().alphaValue = 0
+        } then: { [weak self] in
+            self?.orderOut(nil)
+        }
     }
 }
 
@@ -111,7 +117,8 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         close.frame = NSRect(x: 4, y: bounds.height - 26, width: 22, height: 22)
         close.target = self
         close.action = #selector(dismiss)
-        close.isHidden = true
+        close.wantsLayer = true
+        close.alphaValue = 0
         addSubview(close)
 
         addTrackingArea(
@@ -130,11 +137,11 @@ private final class ThumbnailView: NSView, NSDraggingSource {
     // Held while the pointer is over the Thumbnail; a fresh 6 s starts when it leaves.
     override func mouseEntered(with event: NSEvent) {
         panel?.holdCountdown()
-        close.isHidden = false
+        showClose(true)
     }
 
     override func mouseExited(with event: NSEvent) {
-        close.isHidden = true
+        showClose(false)
         guard !dragging else { return }
         panel?.startCountdown()
     }
@@ -176,10 +183,17 @@ private final class ThumbnailView: NSView, NSDraggingSource {
     ) {
         dragging = false
         if operation.isEmpty {
-            close.isHidden = true
+            showClose(false)
             panel?.startCountdown()
         } else {
             panel?.dismiss()
+        }
+    }
+
+    /// A fade, not a pop: a pointer sweeping across the stack would otherwise blink it.
+    private func showClose(_ shown: Bool) {
+        Motion.run(Motion.fast, Motion.easeOut) {
+            close.animator().alphaValue = shown ? 1 : 0
         }
     }
 

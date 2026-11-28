@@ -55,6 +55,7 @@ cran/
 │   ├── ImageStore.swift          #   the Images folder, the 24 h sweep, the clipboard
 │   ├── ThumbnailPanel.swift      #   one Thumbnail: drag, click, hover, ✕
 │   ├── Thumbnails.swift          #   the stack on screen
+│   ├── Motion.swift              #   durations and easings every animation shares
 │   ├── MenuBarStatus.swift       #   the icon, red with a reason when something is wrong
 │   ├── LoginItem.swift           #   SMAppService.mainApp
 │   └── Report.swift
