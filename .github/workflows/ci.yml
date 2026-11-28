@@ -37,6 +37,12 @@ jobs:
       - name: Verify the bundle
         run: codesign --verify --strict --verbose=2 build/Cran.app
 
+      # Without it, Finder, the Dock and System Settings show the blank generic app icon.
+      - name: Check the icon is in the bundle
+        run: |
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' build/Cran.app/Contents/Info.plist)" = AppIcon ]
+          [ "$(head -c 4 build/Cran.app/Contents/Resources/AppIcon.icns)" = icns ]
+
       - name: Install the Toolchain
         run: brew install pngquant oxipng
 
