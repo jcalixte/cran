@@ -6,7 +6,8 @@
 #                                        the wait died. Never rebuild for that: a new signature is
 #                                        not the one the ticket was issued for.
 #
-# Notary credentials are read from the keychain profile $CRAN_NOTARY_PROFILE (cran-notary).
+# Notary credentials come from the keychain profile $CRAN_NOTARY_PROFILE, by default the one
+# Starkit already uses: the profile belongs to the Apple account, not to an app.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -17,7 +18,7 @@ if [ "${1:-}" = "--staple-only" ]; then
 	shift
 fi
 
-PROFILE="${CRAN_NOTARY_PROFILE:-cran-notary}"
+PROFILE="${CRAN_NOTARY_PROFILE:-starkit-notary}"
 CONFIGURATION="${1:-release}"
 APP="build/Cran.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
@@ -45,11 +46,15 @@ if [ "$STAPLE_ONLY" = yes ]; then
 	exit 0
 fi
 
-if ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
-	echo "! No notary credentials are stored under the profile '$PROFILE'." >&2
-	echo "  Store them once, with an app-specific password from appleid.apple.com:" >&2
+# Apple's own answer is printed, because "no such profile" and "an agreement is waiting at
+# developer.apple.com" fail this same call and are fixed in different places.
+if ! answer="$(xcrun notarytool history --keychain-profile "$PROFILE" 2>&1)"; then
+	echo "! Notarization is not available under the profile '$PROFILE':" >&2
+	echo "$answer" | sed 's/^/    /' >&2
+	echo "  A missing profile is stored once, with an app-specific password from appleid.apple.com:" >&2
 	echo "    xcrun notarytool store-credentials $PROFILE \\" >&2
 	echo "      --apple-id <your Apple ID> --team-id <your Team ID> --password <app-specific>" >&2
+	echo "  An agreement error is accepted at https://developer.apple.com/account." >&2
 	exit 1
 fi
 
