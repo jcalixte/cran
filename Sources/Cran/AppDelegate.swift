@@ -139,7 +139,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             thumbnails.show(
                 image: captured.image,
                 picture: picture,
-                saving: Saving.line(before: captured.outcome.before, after: captured.outcome.after),
+                before: captured.outcome.before,
+                after: captured.outcome.after,
                 on: Capturer.screenUnderPointer()
             )
         case .failure(let refusal):

@@ -12,8 +12,8 @@ final class Thumbnails {
     private var panels: [ObjectIdentifier: ThumbnailPanel] = [:]
     private var screen: NSScreen?
 
-    func show(image: URL, picture: NSImage, saving: String, on screen: NSScreen?) {
-        let panel = ThumbnailPanel(image: image, picture: picture, saving: saving)
+    func show(image: URL, picture: NSImage, before: Int, after: Int, on screen: NSScreen?) {
+        let panel = ThumbnailPanel(image: image, picture: picture, before: before, after: after)
         panel.onDismiss = { [weak self] panel in self?.remove(panel) }
         let id = ObjectIdentifier(panel)
         panels[id] = panel

@@ -1,4 +1,5 @@
 import AppKit
+import CranCore
 
 /// One **Thumbnail**. A non-activating panel, so it never takes focus from what the person is
 /// typing in.
@@ -13,7 +14,7 @@ final class ThumbnailPanel: NSPanel {
     private var countdown: Timer?
 
     /// A convenience init, so the subclass keeps NSWindow's designated ones and owes no coder init.
-    convenience init(image: URL, picture: NSImage, saving: String) {
+    convenience init(image: URL, picture: NSImage, before: Int, after: Int) {
         self.init(
             contentRect: NSRect(origin: .zero, size: Self.size),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -28,7 +29,8 @@ final class ThumbnailPanel: NSPanel {
         hasShadow = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        contentView = ThumbnailView(image: image, picture: picture, saving: saving, panel: self)
+        contentView = ThumbnailView(
+            image: image, picture: picture, before: before, after: after, panel: self)
     }
 
     override var canBecomeKey: Bool { false }
@@ -79,7 +81,11 @@ private final class ThumbnailView: NSView, NSDraggingSource {
     /// How far the pointer moves before a press becomes a drag rather than a click.
     private static let dragThreshold: CGFloat = 4
 
-    init(image: URL, picture: NSImage, saving: String, panel: ThumbnailPanel) {
+    private static let padding: CGFloat = 8
+    private static let captionHeight: CGFloat = 18
+    private static let captionGap: CGFloat = 6
+
+    init(image: URL, picture: NSImage, before: Int, after: Int, panel: ThumbnailPanel) {
         self.image = image
         self.picture = picture
         self.panel = panel
@@ -89,20 +95,28 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         background.autoresizingMask = [.width, .height]
         addSubview(background)
 
-        preview.frame = NSRect(x: 10, y: 32, width: bounds.width - 20, height: bounds.height - 42)
+        let area = NSRect(
+            x: Self.padding, y: Self.padding + Self.captionHeight + Self.captionGap,
+            width: bounds.width - 2 * Self.padding,
+            height: bounds.height - 2 * Self.padding - Self.captionHeight - Self.captionGap)
+        // Sized to the picture rather than letterboxed in the area, so the rounded corners and the
+        // hairline edge belong to the picture, not to empty glass around it.
+        preview.frame = Self.fitted(picture.size, in: area)
         preview.image = picture
-        preview.imageScaling = .scaleProportionallyUpOrDown
+        preview.imageScaling = .scaleAxesIndependently
         preview.wantsLayer = true
-        preview.layer?.cornerRadius = 6
+        preview.layer?.cornerRadius = Glass.cornerRadius - Self.padding
         preview.layer?.masksToBounds = true
+        preview.layer?.borderWidth = 0.5
+        preview.layer?.borderColor = NSColor.black.withAlphaComponent(0.15).cgColor
         addSubview(preview)
 
-        let label = NSTextField(labelWithString: saving)
-        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-        label.textColor = .labelColor
-        label.alignment = .center
-        label.frame = NSRect(x: 10, y: 8, width: bounds.width - 20, height: 18)
-        addSubview(label)
+        let caption = NSTextField(
+            labelWithAttributedString: Self.caption(
+                before: before, after: after, width: area.width))
+        caption.frame = NSRect(
+            x: Self.padding, y: Self.padding, width: area.width, height: Self.captionHeight)
+        addSubview(caption)
 
         // A white cross on a dark disc, not a tinted glyph: it sits on the picture, which can be
         // any colour, and must read on white and on black alike.
@@ -120,7 +134,10 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         lift.shadowBlurRadius = 3
         lift.shadowOffset = NSSize(width: 0, height: -1)
         close.shadow = lift
-        close.frame = NSRect(x: 4, y: bounds.height - 26, width: 22, height: 22)
+        // Pinned to the picture's top-left corner, wherever the fit put it.
+        close.frame = NSRect(
+            x: max(2, preview.frame.minX - 6), y: min(bounds.height - 24, preview.frame.maxY - 16),
+            width: 22, height: 22)
         close.target = self
         close.action = #selector(dismiss)
         close.wantsLayer = true
@@ -168,7 +185,7 @@ private final class ThumbnailView: NSView, NSDraggingSource {
 
         // The file, not its pixels: an input receiving it uploads the Image under its own name.
         let item = NSDraggingItem(pasteboardWriter: image as NSURL)
-        item.setDraggingFrame(bounds.insetBy(dx: 10, dy: 10), contents: picture)
+        item.setDraggingFrame(preview.frame, contents: picture)
         beginDraggingSession(with: [item], event: event, source: self)
     }
 
@@ -240,6 +257,47 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         return CATransform3DConcat(CATransform3DConcat(toCentre, scale), back)
     }
 
+    /// The largest rect of the picture's proportions that fits the area, centred in it.
+    private static func fitted(_ size: NSSize, in area: NSRect) -> NSRect {
+        guard size.width > 0, size.height > 0 else { return area }
+        let scale = min(area.width / size.width, area.height / size.height)
+        let width = max(1, (size.width * scale).rounded())
+        let height = max(1, (size.height * scale).rounded())
+        return NSRect(
+            x: (area.midX - width / 2).rounded(), y: (area.midY - height / 2).rounded(),
+            width: width, height: height)
+    }
+
+    /// `−80%` as the headline, then `506 KB → 102 KB` quieter and flush right, on one baseline.
+    /// With nothing saved, only the sizes.
+    private static func caption(before: Int, after: Int, width: CGFloat) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        // Short of the edge by the label's line-fragment padding, or the sizes wrap.
+        paragraph.tabStops = [NSTextTab(textAlignment: .right, location: width - 4)]
+        paragraph.lineBreakMode = .byClipping
+        let line = NSMutableAttributedString()
+        let percent = Saving.percent(before: before, after: after)
+        if percent > 0 {
+            line.append(
+                NSAttributedString(
+                    string: "−\(percent)%",
+                    attributes: [
+                        .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold),
+                        .foregroundColor: NSColor.labelColor,
+                    ]))
+        }
+        line.append(
+            NSAttributedString(
+                string: "\t" + Saving.line(before: before, after: after),
+                attributes: [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
+                    .foregroundColor: NSColor.secondaryLabelColor,
+                ]))
+        line.addAttribute(
+            .paragraphStyle, value: paragraph, range: NSRange(location: 0, length: line.length))
+        return line
+    }
+
     @objc private func dismiss() {
         panel?.dismiss()
     }
@@ -250,7 +308,7 @@ private final class ThumbnailView: NSView, NSDraggingSource {
 /// wallpaper.
 @MainActor
 private enum Glass {
-    static let cornerRadius: CGFloat = 12
+    static let cornerRadius: CGFloat = 14
 
     static func make(frame: NSRect) -> NSView {
         #if compiler(>=6.2)
