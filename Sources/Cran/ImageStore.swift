@@ -19,9 +19,11 @@ struct ImageStore {
         }
     }
 
-    /// Where `screencapture` writes, hidden so the folder only ever shows compressed **Images**.
+    /// Where `screencapture` writes, outside the folder so it only ever shows compressed
+    /// **Images**. Never a dot name: `screencapture` saves to a temporary file and moves it onto
+    /// the destination, and with a leading dot that move fails while it still exits 0.
     func scratch() -> URL {
-        folder.appending(path: ".capture-\(UUID().uuidString).png")
+        URL.temporaryDirectory.appending(path: "cran-capture-\(UUID().uuidString).png")
     }
 
     func newImage(at date: Date) -> URL {
@@ -29,14 +31,9 @@ struct ImageStore {
         return folder.appending(path: ImageName.unique(ImageName.base(at: date), taken: taken))
     }
 
-    /// Deletes every **Image** past its 24 hours, and any scratch file a crash left behind. Only
-    /// called while no **Capture** is running, so no scratch file is in use.
+    /// Deletes every **Image** past its 24 hours.
     func sweep(now: Date) {
-        let files = contents()
-        for file in files where file.lastPathComponent.hasPrefix(".capture-") {
-            try? FileManager.default.removeItem(at: file)
-        }
-        let images: [(id: URL, created: Date)] = files.compactMap { file in
+        let images: [(id: URL, created: Date)] = contents().compactMap { file in
             guard file.pathExtension == "png", !file.lastPathComponent.hasPrefix("."),
                 let created = try? file.resourceValues(forKeys: [.creationDateKey]).creationDate
             else { return nil }
