@@ -84,13 +84,7 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         self.panel = panel
         super.init(frame: NSRect(origin: .zero, size: ThumbnailPanel.size))
 
-        let background = NSVisualEffectView(frame: bounds)
-        background.material = .hudWindow
-        background.blendingMode = .behindWindow
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 12
-        background.layer?.masksToBounds = true
+        let background = Glass.make(frame: bounds)
         background.autoresizingMask = [.width, .height]
         addSubview(background)
 
@@ -199,5 +193,64 @@ private final class ThumbnailView: NSView, NSDraggingSource {
 
     @objc private func dismiss() {
         panel?.dismiss()
+    }
+}
+
+/// The Thumbnail's background: Liquid Glass on macOS 26, and on earlier systems a translucent
+/// material behind a thin bright rim with a soft sheen at the top, so its edge reads on any
+/// wallpaper.
+@MainActor
+private enum Glass {
+    static let cornerRadius: CGFloat = 12
+
+    static func make(frame: NSRect) -> NSView {
+        #if compiler(>=6.2)
+            if #available(macOS 26, *) {
+                let glass = NSGlassEffectView(frame: frame)
+                glass.cornerRadius = cornerRadius
+                return glass
+            }
+        #endif
+        let material = NSVisualEffectView(frame: frame)
+        material.material = .hudWindow
+        material.blendingMode = .behindWindow
+        material.state = .active
+        material.wantsLayer = true
+        material.layer?.cornerRadius = cornerRadius
+        material.layer?.masksToBounds = true
+
+        let rim = Rim(frame: material.bounds)
+        rim.autoresizingMask = [.width, .height]
+        material.addSubview(rim)
+        return material
+    }
+
+    /// Light catching the glass: a hairline edge and a sheen that fades out by mid-height.
+    private final class Rim: NSView {
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            guard let layer else { return }
+            layer.cornerRadius = Glass.cornerRadius
+            layer.borderWidth = 1
+            layer.borderColor = NSColor.white.withAlphaComponent(0.18).cgColor
+
+            let sheen = CAGradientLayer()
+            sheen.frame = layer.bounds
+            sheen.cornerRadius = Glass.cornerRadius
+            sheen.colors = [
+                NSColor.white.withAlphaComponent(0.12).cgColor,
+                NSColor.white.withAlphaComponent(0).cgColor,
+            ]
+            // Layer coordinates run bottom-up here: the sheen starts at the top edge.
+            sheen.startPoint = CGPoint(x: 0.5, y: 1)
+            sheen.endPoint = CGPoint(x: 0.5, y: 0.5)
+            layer.addSublayer(sheen)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        /// Decoration only: clicks and drags go to the Thumbnail beneath.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
