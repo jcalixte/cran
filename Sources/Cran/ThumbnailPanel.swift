@@ -104,10 +104,22 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         label.frame = NSRect(x: 10, y: 8, width: bounds.width - 20, height: 18)
         addSubview(label)
 
+        // A white cross on a dark disc, not a tinted glyph: it sits on the picture, which can be
+        // any colour, and must read on white and on black alike.
+        let closeLook = NSImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+            .applying(
+                NSImage.SymbolConfiguration(paletteColors: [
+                    .white, NSColor.black.withAlphaComponent(0.7),
+                ]))
         close.image = NSImage(
-            systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Dismiss")
+            systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Dismiss"
+        )?.withSymbolConfiguration(closeLook)
         close.isBordered = false
-        close.contentTintColor = .secondaryLabelColor
+        let lift = NSShadow()
+        lift.shadowColor = NSColor.black.withAlphaComponent(0.35)
+        lift.shadowBlurRadius = 3
+        lift.shadowOffset = NSSize(width: 0, height: -1)
+        close.shadow = lift
         close.frame = NSRect(x: 4, y: bounds.height - 26, width: 22, height: 22)
         close.target = self
         close.action = #selector(dismiss)
