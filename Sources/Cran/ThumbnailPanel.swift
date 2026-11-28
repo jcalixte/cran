@@ -1,0 +1,189 @@
+import AppKit
+
+/// One **Thumbnail**. A non-activating panel, so it never takes focus from what the person is
+/// typing in.
+@MainActor
+final class ThumbnailPanel: NSPanel {
+    static let size = NSSize(width: 220, height: 170)
+    static let lifetime: TimeInterval = 6
+
+    /// Asks the stack to take this one off screen: after 6 s, a **Hand Over**, or ✕.
+    var onDismiss: ((ThumbnailPanel) -> Void)?
+
+    private var countdown: Timer?
+
+    /// A convenience init, so the subclass keeps NSWindow's designated ones and owes no coder init.
+    convenience init(image: URL, picture: NSImage, saving: String) {
+        self.init(
+            contentRect: NSRect(origin: .zero, size: Self.size),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        isFloatingPanel = true
+        level = .statusBar
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        contentView = ThumbnailView(image: image, picture: picture, saving: saving, panel: self)
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    /// A fresh 6 s, never the remainder of the last one.
+    func startCountdown() {
+        countdown?.invalidate()
+        countdown = Timer.scheduledTimer(withTimeInterval: Self.lifetime, repeats: false) {
+            [weak self] _ in
+            MainActor.assumeIsolated { self?.dismiss() }
+        }
+    }
+
+    func holdCountdown() {
+        countdown?.invalidate()
+        countdown = nil
+    }
+
+    func dismiss() {
+        onDismiss?(self)
+    }
+
+    /// Off screen for good. Called by the stack, never by the panel itself.
+    func retire() {
+        holdCountdown()
+        onDismiss = nil
+        orderOut(nil)
+    }
+}
+
+@MainActor
+private final class ThumbnailView: NSView, NSDraggingSource {
+    private let image: URL
+    private let picture: NSImage
+    private weak var panel: ThumbnailPanel?
+    private let close = NSButton()
+    private var pressedAt: NSPoint?
+    private var dragging = false
+
+    /// How far the pointer moves before a press becomes a drag rather than a click.
+    private static let dragThreshold: CGFloat = 4
+
+    init(image: URL, picture: NSImage, saving: String, panel: ThumbnailPanel) {
+        self.image = image
+        self.picture = picture
+        self.panel = panel
+        super.init(frame: NSRect(origin: .zero, size: ThumbnailPanel.size))
+
+        let background = NSVisualEffectView(frame: bounds)
+        background.material = .hudWindow
+        background.blendingMode = .behindWindow
+        background.state = .active
+        background.wantsLayer = true
+        background.layer?.cornerRadius = 12
+        background.layer?.masksToBounds = true
+        background.autoresizingMask = [.width, .height]
+        addSubview(background)
+
+        let preview = NSImageView(
+            frame: NSRect(x: 10, y: 32, width: bounds.width - 20, height: bounds.height - 42))
+        preview.image = picture
+        preview.imageScaling = .scaleProportionallyUpOrDown
+        preview.wantsLayer = true
+        preview.layer?.cornerRadius = 6
+        preview.layer?.masksToBounds = true
+        addSubview(preview)
+
+        let label = NSTextField(labelWithString: saving)
+        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        label.textColor = .labelColor
+        label.alignment = .center
+        label.frame = NSRect(x: 10, y: 8, width: bounds.width - 20, height: 18)
+        addSubview(label)
+
+        close.image = NSImage(
+            systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Dismiss")
+        close.isBordered = false
+        close.contentTintColor = .secondaryLabelColor
+        close.frame = NSRect(x: 4, y: bounds.height - 26, width: 22, height: 22)
+        close.target = self
+        close.action = #selector(dismiss)
+        close.isHidden = true
+        addSubview(close)
+
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero,
+                options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                owner: self,
+                userInfo: nil
+            ))
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    // Held while the pointer is over the Thumbnail; a fresh 6 s starts when it leaves.
+    override func mouseEntered(with event: NSEvent) {
+        panel?.holdCountdown()
+        close.isHidden = false
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        close.isHidden = true
+        guard !dragging else { return }
+        panel?.startCountdown()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        pressedAt = event.locationInWindow
+        dragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard !dragging, let pressedAt else { return }
+        let point = event.locationInWindow
+        let moved = hypot(point.x - pressedAt.x, point.y - pressedAt.y)
+        guard moved >= Self.dragThreshold else { return }
+        dragging = true
+
+        // The file, not its pixels: an input receiving it uploads the Image under its own name.
+        let item = NSDraggingItem(pasteboardWriter: image as NSURL)
+        item.setDraggingFrame(bounds.insetBy(dx: 10, dy: 10), contents: picture)
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer { pressedAt = nil }
+        guard !dragging, pressedAt != nil else { return }
+        NSWorkspace.shared.open(image)
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
+    ) -> NSDragOperation {
+        context == .outsideApplication ? .copy : []
+    }
+
+    /// Accepted: the Image is **Handed Over** and the Thumbnail goes. Refused: it stays, and the
+    /// pointer has left it, so a fresh 6 s starts.
+    func draggingSession(
+        _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
+    ) {
+        dragging = false
+        if operation.isEmpty {
+            close.isHidden = true
+            panel?.startCountdown()
+        } else {
+            panel?.dismiss()
+        }
+    }
+
+    @objc private func dismiss() {
+        panel?.dismiss()
+    }
+}
