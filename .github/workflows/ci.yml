@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # swift-tools-version 6.0 needs the Xcode that macos-15 ships; the app itself targets macOS 14.
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Report the toolchain
+        run: swift --version
+
+      - name: Check the Swift is formatted
+        run: swift format lint --recursive Sources Tests Package.swift
+
+      - name: Test the pure rules
+        run: swift test
+
+      - name: Build the release configuration
+        run: swift build -c release
+
+      # No signing identity on a runner, so this is the ad-hoc branch: what can be checked here is
+      # that the bundle assembles and its signature verifies.
+      - name: Assemble the app
+        run: ./scripts/build.sh debug
+
+      - name: Verify the bundle
+        run: codesign --verify --strict --verbose=2 build/Cran.app
+
+      - name: Install the Toolchain
+        run: brew install pngquant oxipng
+
+      # The Compression end to end, on a UI-like PNG: at least 60 % lighter, same dimensions.
+      - name: Compress the fixture
+        run: |
+          out="$RUNNER_TEMP/out.png"
+          build/Cran.app/Contents/MacOS/Cran compress Tests/Fixtures/ui.png "$out"
+          before=$(stat -f %z Tests/Fixtures/ui.png)
+          after=$(stat -f %z "$out")
+          [ $((after * 100 / before)) -le 40 ] || { echo "only $after of $before bytes saved"; exit 1; }
+          [ "$(sips -g pixelWidth -g pixelHeight Tests/Fixtures/ui.png | tail -2)" = \
+            "$(sips -g pixelWidth -g pixelHeight "$out" | tail -2)" ]
