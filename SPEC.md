@@ -76,7 +76,7 @@ A menu-bar app that launches, shows its icon, and quits from its menu.
 
 ### 1 — Compression
 
-`Cran compress` reduces a PNG to a palette at full resolution, falling back to lossless when the
+`Cran compress` reduces a PNG to a palette at full resolution, or recompresses it losslessly when the
 palette would cost visible quality, and never writes something heavier than it was given.
 
 - `Cran compress Tests/Fixtures/ui.png /tmp/out.png` prints a saving of at least 60 %, and

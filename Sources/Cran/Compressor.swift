@@ -13,21 +13,20 @@ struct Compressor {
             toolchain.pngquant,
             Compression.paletteArguments(input: input.path, output: output.path))
 
-        let kind: Compression.Kind
         switch Compression.palette(exitCode: palette.status) {
         case .reduced:
-            kind = .palette
+            return Compression.Outcome(kind: .palette, before: before, after: Self.size(of: output))
         case .declined:
-            kind = .lossless
-            do {
-                try FileManager.default.copyItem(at: input, to: output)
-            } catch {
-                throw Refusal("Cran could not write the Image.", detail: error.localizedDescription)
-            }
+            break
         case .failed(let status):
             throw Refusal("pngquant failed (exit \(status)).", detail: palette.stderr)
         }
 
+        do {
+            try FileManager.default.copyItem(at: input, to: output)
+        } catch {
+            throw Refusal("Cran could not write the Image.", detail: error.localizedDescription)
+        }
         let lossless = try Shell.run(
             toolchain.oxipng, Compression.losslessArguments(file: output.path))
         guard lossless.status == 0 else {
@@ -35,7 +34,7 @@ struct Compressor {
             throw Refusal("oxipng failed (exit \(lossless.status)).", detail: lossless.stderr)
         }
 
-        return Compression.Outcome(kind: kind, before: before, after: Self.size(of: output))
+        return Compression.Outcome(kind: .lossless, before: before, after: Self.size(of: output))
     }
 
     static func size(of file: URL) -> Int {

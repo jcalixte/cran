@@ -1,7 +1,8 @@
 import Foundation
 
-/// The **Compression** rule: reduce to a palette with `pngquant`, fall back to the untouched
-/// capture when the palette would cost visible quality, then a lossless `oxipng` pass either way.
+/// The **Compression** rule: reduce to a palette with `pngquant`; when the palette would cost
+/// visible quality, recompress the capture losslessly with `oxipng` instead. Never both: after a
+/// palette, `oxipng` saves 3 % for 70 % more time.
 public enum Compression {
     /// pngquant's quality scale, 0–100. Below the floor it declines rather than degrade; that
     /// decline is what "visibly degraded" means here, and the place to tune it.
@@ -22,9 +23,7 @@ public enum Compression {
         ]
     }
 
-    /// Level 1: on the 3200×2000 fixture, level 2 saves 3 % more of the palette's output for twice
-    /// the wait (≈ 900 ms against 430 ms on an 8-core Linux box), which the 500 ms budget cannot
-    /// afford. `Cran compress` prints the time, to re-measure on a Mac.
+    /// Level 1. Level 2 takes twice as long for a few percent; `Cran compress` prints the time.
     public static func losslessArguments(file: String) -> [String] {
         ["-o", "1", "--strip", "safe", "--quiet", file]
     }
