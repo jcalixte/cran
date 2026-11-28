@@ -16,6 +16,10 @@ test:
 build:
     ./scripts/build.sh debug
 
+# Resources/AppIcon.icns from Resources/AppIcon.svg. Commit both.
+icon:
+    ./scripts/icon.sh
+
 # Build, copy to /Applications, launch.
 install:
     ./scripts/install.sh
