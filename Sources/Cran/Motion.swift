@@ -13,6 +13,11 @@ enum Motion {
     /// How far a **Thumbnail** rises as it appears.
     static let rise: CGFloat = 8
 
+    /// How far the picture sinks into the glass under a press, before it opens.
+    static let press: CGFloat = 0.97
+    /// Reduce Motion's stand-in for the press: the picture dims instead of sinking.
+    static let pressDim: CGFloat = 0.8
+
     /// Entering and leaving: responds at once, settles softly.
     static let easeOut = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
     /// Something already on screen that moves.

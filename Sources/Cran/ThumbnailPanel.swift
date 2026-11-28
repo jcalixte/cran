@@ -72,6 +72,7 @@ private final class ThumbnailView: NSView, NSDraggingSource {
     private let picture: NSImage
     private weak var panel: ThumbnailPanel?
     private let close = NSButton()
+    private let preview = NSImageView()
     private var pressedAt: NSPoint?
     private var dragging = false
 
@@ -88,8 +89,7 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         background.autoresizingMask = [.width, .height]
         addSubview(background)
 
-        let preview = NSImageView(
-            frame: NSRect(x: 10, y: 32, width: bounds.width - 20, height: bounds.height - 42))
+        preview.frame = NSRect(x: 10, y: 32, width: bounds.width - 20, height: bounds.height - 42)
         preview.image = picture
         preview.imageScaling = .scaleProportionallyUpOrDown
         preview.wantsLayer = true
@@ -143,6 +143,7 @@ private final class ThumbnailView: NSView, NSDraggingSource {
     override func mouseDown(with event: NSEvent) {
         pressedAt = event.locationInWindow
         dragging = false
+        press(true)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -151,6 +152,7 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         let moved = hypot(point.x - pressedAt.x, point.y - pressedAt.y)
         guard moved >= Self.dragThreshold else { return }
         dragging = true
+        press(false)
 
         // The file, not its pixels: an input receiving it uploads the Image under its own name.
         let item = NSDraggingItem(pasteboardWriter: image as NSURL)
@@ -160,6 +162,7 @@ private final class ThumbnailView: NSView, NSDraggingSource {
 
     override func mouseUp(with event: NSEvent) {
         defer { pressedAt = nil }
+        press(false)
         guard !dragging, pressedAt != nil else { return }
         NSWorkspace.shared.open(image)
     }
@@ -189,6 +192,40 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         Motion.run(Motion.fast, Motion.easeOut) {
             close.animator().alphaValue = shown ? 1 : 0
         }
+    }
+
+    /// The picture sinks into the glass while held and settles back on release. Each change
+    /// starts from where the last one is, so a quick click never jumps. The Image opens at once
+    /// on release; the settle plays behind it.
+    private func press(_ down: Bool) {
+        if Motion.reduced {
+            Motion.run(Motion.fast, Motion.easeOut) {
+                preview.animator().alphaValue = down ? Motion.pressDim : 1
+            }
+            return
+        }
+        guard let layer = preview.layer else { return }
+        let target = down ? Self.sunk(around: preview.bounds) : CATransform3DIdentity
+        let settle = CABasicAnimation(keyPath: "transform")
+        let current = layer.presentation()?.transform ?? layer.transform
+        settle.fromValue = NSValue(caTransform3D: current)
+        settle.toValue = NSValue(caTransform3D: target)
+        settle.duration = down ? Motion.fast : Motion.base
+        settle.timingFunction = Motion.easeOut
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.transform = target
+        layer.add(settle, forKey: "press")
+        CATransaction.commit()
+    }
+
+    /// A layer-backed view's layer is anchored at its corner, so the scale is wrapped in a move to
+    /// the centre and back.
+    private static func sunk(around bounds: NSRect) -> CATransform3D {
+        let toCentre = CATransform3DMakeTranslation(-bounds.midX, -bounds.midY, 0)
+        let scale = CATransform3DMakeScale(Motion.press, Motion.press, 1)
+        let back = CATransform3DMakeTranslation(bounds.midX, bounds.midY, 0)
+        return CATransform3DConcat(CATransform3DConcat(toCentre, scale), back)
     }
 
     @objc private func dismiss() {
