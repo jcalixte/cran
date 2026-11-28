@@ -1,3 +1,5 @@
+<img src="Resources/AppIcon.svg" width="128" alt="Cran icon">
+
 # Cran
 
 A keyboard-driven macOS screenshot tool that compresses every image before handing it over. ⌘⇧4
