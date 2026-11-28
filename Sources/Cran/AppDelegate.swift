@@ -14,6 +14,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let launchedBefore = "launchedBefore"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // LaunchServices only refuses a second launch of the same bundle path; a copy elsewhere or
+        // the bare executable starts anyway. The identifier is literal: the bare one has none.
+        let me = NSRunningApplication.current
+        if NSRunningApplication.runningApplications(withBundleIdentifier: "dev.apoena.cran")
+            .contains(where: { $0 != me })
+        {
+            report("Cran is already running.")
+            NSApp.terminate(nil)
+            return
+        }
+
         status = MenuBarStatus()
         thumbnails = Thumbnails()
         status.imagesFolder = store.folder
