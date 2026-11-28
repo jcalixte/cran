@@ -4,7 +4,8 @@
 #   ./scripts/publish.sh 0.1.0 [notes.md]               everything
 #   ./scripts/publish.sh --ship-only 0.1.0 [notes.md]   everything after the zip
 #
-# Bump CFBundleShortVersionString in Info.plist, commit and push first: it is checked, not written.
+# Bumps CFBundleShortVersionString (and CFBundleVersion by one) in Info.plist, commits and pushes
+# it when it is not already <version>. --ship-only only checks it: the zip is already built.
 # Notes default to the feat/fix/perf/refactor subjects since the last tag. The cask's sha256 is
 # taken from what GitHub serves, not from the local zip.
 set -euo pipefail
@@ -63,14 +64,26 @@ command -v "$GH" >/dev/null || die "gh is not on PATH — set GH=/path/to/gh, or
 git fetch --tags --quiet origin
 git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null && die "$TAG already exists."
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] ||
-	die "HEAD is not origin/main — push the version bump first."
-
-IN_PLIST="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
-[ "$IN_PLIST" = "$VERSION" ] ||
-	die "Info.plist says $IN_PLIST, not $VERSION. Bump it, commit it, push it, then publish."
+	die "HEAD is not origin/main — push or pull first."
 
 [ -z "$(git -C "$TAP" status --porcelain)" ] || die "The tap at $TAP is not clean."
 git -C "$TAP" pull --ff-only --quiet
+
+PLIST="Resources/Info.plist"
+IN_PLIST="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
+if [ "$IN_PLIST" != "$VERSION" ]; then
+	[ "$SHIP_ONLY" = no ] ||
+		die "Info.plist says $IN_PLIST, not $VERSION, so $ZIP was not built from it. Run without --ship-only."
+	BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")"
+	/usr/libexec/PlistBuddy \
+		-c "Set :CFBundleShortVersionString $VERSION" \
+		-c "Set :CFBundleVersion $((BUILD + 1))" \
+		"$PLIST"
+	git add "$PLIST"
+	git commit --quiet -m "chore(release): bump to $VERSION"
+	git push --quiet origin main
+	echo "→ Info.plist bumped $IN_PLIST → $VERSION (build $((BUILD + 1))), committed and pushed."
+fi
 
 if [ "$SHIP_ONLY" = no ]; then
 	./scripts/release.sh

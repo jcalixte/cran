@@ -28,7 +28,7 @@ install:
 release:
     ./scripts/release.sh
 
-# Build, notarize, tag, release, cask: `just publish 0.1.0`. Bump Info.plist and push first.
+# Bump Info.plist, build, notarize, tag, release, cask: `just publish 0.1.0`.
 publish version notes="":
     CRAN_TAP="{{tap}}" ./scripts/publish.sh {{version}} {{notes}}
 
