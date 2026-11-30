@@ -2,8 +2,7 @@ cask "cran" do
   version "0.0.0"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
-  url "https://github.com/jcalixte/cran/releases/download/v#{version}/Cran-#{version}.zip",
-      verified: "github.com/jcalixte/cran/"
+  url "https://github.com/jcalixte/cran/releases/download/v#{version}/Cran-#{version}.zip"
   name "Cran"
   desc "Keyboard-driven screenshots, compressed before they are handed over"
   homepage "https://github.com/jcalixte/cran"
