@@ -44,10 +44,10 @@ _Avoid_: export, share, save, send
 
 **Thumbnail**:
 The small preview of an **Image** that appears bottom-left of the screen it was captured on, with
-how much **Compression** saved. Dragging it **Hands Over** the **Image**; clicking opens it. It
-never takes keyboard focus. It goes away 6 s after appearing, after a successful **Hand Over**, or
-on ✕; while the pointer is over it, it stays, and leaving starts the 6 s again. Up to three stack
-upwards, newest at the bottom.
+how much **Compression** saved, and follows the pointer to another screen. Dragging it **Hands
+Over** the **Image**; clicking opens it. It never takes keyboard focus. It goes away 6 s after
+appearing, after a successful **Hand Over**, or on ✕; while the pointer is over it, it stays, and
+leaving starts the 6 s again. Up to three stack upwards, newest at the bottom.
 _Avoid_: preview, overlay, popup, toast, quick access
 
 **Toolchain**:

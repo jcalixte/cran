@@ -101,6 +101,8 @@ its picture on the clipboard.
 ### 3 — The Thumbnail
 
 - Appears bottom-left of the screen it was captured on, showing the **Image** and its saving.
+- When the pointer goes to another screen and stays there 250 ms, the stack moves to that screen's
+  bottom-left. Dragging a **Thumbnail** across screens leaves the stack where it is.
 - Dragging it into a browser input, Slack or Linear **Hands Over** the **Image**; it disappears
   when the drop is accepted and stays when it is not.
 - Clicking opens the **Image**. ✕ on hover dismisses it.
