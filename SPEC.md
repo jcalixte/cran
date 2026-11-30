@@ -21,13 +21,13 @@ lighter than what `screencapture` wrote, with no difference visible at 100 % zoo
 | `./scripts/build.sh [debug\|release]` | Compiles and assembles `build/Cran.app`, signed with the Developer ID if the keychain holds one. |
 | `./scripts/install.sh` | Builds, copies to `/Applications`, turns **Start at Login** on, launches. |
 | `./scripts/release.sh` | Signs, notarizes, staples, zips `build/Cran-<version>.zip`. `--staple-only` finishes a submission accepted after the wait died. |
-| `./scripts/publish.sh <version>` | Release, tag, GitHub Release, cask bump in `../homebrew-tap`. `--ship-only` skips the build. |
+| `./scripts/publish.sh <major\|minor\|patch\|X.Y.Z>` | Release, tag, GitHub Release, cask bump in `../homebrew-tap`. `--ship-only` skips the build. |
 | `Cran compress <in.png> <out.png>` | The **Compression** from a terminal, printing the saving. What CI runs against the fixture, and the way to tune quality without taking a **Capture**. |
 | `Cran shortcuts` | Which of ⌘⇧3 and ⌘⇧4 macOS still answers. Exit 1 when either is still held. |
 | `Cran start-at-login [on\|off]` | The menu's **Start at Login**, from a terminal. Prints the state macOS reports afterwards. |
 | `swift test` | The pure rules in `CranCore`. |
 
-`just` wraps the common ones: `just test`, `just build`, `just install`, `just publish 0.1.0`.
+`just` wraps the common ones: `just test`, `just build`, `just install`, `just publish patch`.
 
 ## Project structure
 
@@ -122,7 +122,7 @@ its picture on the clipboard.
 
 - CI on `macos-15`: format check, `swift test`, release build, bundle assembly and verification,
   `Cran compress` on the fixture.
-- `just publish 0.1.0` notarizes, tags, releases on GitHub, and adds `Casks/cran.rb` to the tap.
+- `just publish patch` (or `minor`, `major`, an explicit `X.Y.Z`) notarizes, tags, releases on GitHub, and adds `Casks/cran.rb` to the tap.
 - `brew install --cask jcalixte/tap/cran` on a clean Mac pulls `pngquant` and `oxipng` and
   launches.
 

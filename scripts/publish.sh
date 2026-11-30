@@ -2,8 +2,10 @@
 # Release, tag, GitHub Release, cask bump in the tap ($CRAN_TAP, default ../homebrew-tap).
 #
 #   ./scripts/publish.sh 0.1.0 [notes.md]               everything
+#   ./scripts/publish.sh patch [notes.md]               the same, at the last tag with z + 1
 #   ./scripts/publish.sh --ship-only 0.1.0 [notes.md]   everything after the zip
 #
+# major, minor and patch bump x, y or z of the highest vX.Y.Z tag on origin.
 # Bumps CFBundleShortVersionString (and CFBundleVersion by one) in Info.plist, commits and pushes
 # it when it is not already <version>. --ship-only only checks it: the zip is already built.
 # Notes default to the feat/fix/perf/refactor subjects since the last tag. The cask's sha256 is
@@ -12,15 +14,36 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+die() {
+	echo "! $*" >&2
+	exit 1
+}
+
 SHIP_ONLY=no
 if [ "${1:-}" = "--ship-only" ]; then
 	SHIP_ONLY=yes
 	shift
 fi
 
-VERSION="${1:?usage: ./scripts/publish.sh [--ship-only] <version> <notes-file>}"
+VERSION="${1:?usage: ./scripts/publish.sh [--ship-only] <major|minor|patch|version> [notes-file]}"
 VERSION="${VERSION#v}"
 NOTES="${2:-}"
+
+case "$VERSION" in
+major | minor | patch)
+	git fetch --tags --quiet origin
+	LAST="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+	LAST="${LAST#v}"
+	IFS=. read -r X Y Z <<<"${LAST:-0.0.0}"
+	case "$VERSION" in
+	major) VERSION="$((X + 1)).0.0" ;;
+	minor) VERSION="$X.$((Y + 1)).0" ;;
+	patch) VERSION="$X.$Y.$((Z + 1))" ;;
+	esac
+	echo "→ ${LAST:-no tag} → $VERSION"
+	;;
+esac
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "$VERSION is not major, minor, patch or X.Y.Z."
 
 TAG="v$VERSION"
 REPO="jcalixte/cran"
@@ -29,11 +52,6 @@ ZIP="build/Cran-$VERSION.zip"
 TAP="${CRAN_TAP:-$(cd .. && pwd)/homebrew-tap}"
 CASK="$TAP/Casks/cran.rb"
 GH="${GH:-gh}"
-
-die() {
-	echo "! $*" >&2
-	exit 1
-}
 
 WORK="$(mktemp -d -t cran-publish)"
 trap 'rm -rf "$WORK"' EXIT
